@@ -57,14 +57,23 @@ def military(v, words):
     t = re.sub(r"військово[- ]?облік\w*|військов\w+ (квит|облік|зобов)\w*", "", t)
     return any(re.search(r"(?<!\w)" + re.escape(w), t) for w in words)
 
+def token():
+    m = re.search(r"\d{6,}:[\w-]{30,}", os.environ.get("TG_TOKEN", ""))
+    if not m:
+        raise SystemExit("TG_TOKEN: у секреті немає токена виду 123456:AA... (порожній або вставлено не те)")
+    return m[0]
+
 def send(text):
-    r = requests.post(f"https://api.telegram.org/bot{os.environ['TG_TOKEN']}/sendMessage", timeout=30,
-                      json={"chat_id": os.environ["TG_CHAT"], "text": text, "parse_mode": "HTML",
+    r = requests.post(f"https://api.telegram.org/bot{token()}/sendMessage", timeout=30,
+                      json={"chat_id": os.environ["TG_CHAT"].strip(), "text": text, "parse_mode": "HTML",
                             "link_preview_options": {"is_disabled": True}})
     if not r.ok:  # без URL у помилці, бо в ньому токен
         raise SystemExit(f"Telegram: {r.status_code} {r.text}")
 
 def main():
+    check = requests.get(f"https://api.telegram.org/bot{token()}/getMe", timeout=30)
+    if not check.ok:
+        raise SystemExit("TG_TOKEN: Telegram не визнає цей токен (старий або скопійований не повністю)")
     words = [w.strip().lower() for w in pathlib.Path("stopwords.txt").read_text("utf-8").splitlines() if w.strip()]
     path = pathlib.Path("seen.json")
     seen = json.loads(path.read_text()) if path.exists() else {}
